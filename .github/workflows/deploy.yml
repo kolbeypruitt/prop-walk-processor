@@ -1,0 +1,61 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Run tests
+        run: go test ./... -v
+
+      - name: Build for linux/arm64
+        run: GOOS=linux GOARCH=arm64 go build -o bin/prop-walk-processor ./cmd/processor
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: processor-binary
+          path: bin/prop-walk-processor
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: processor-binary
+          path: bin/
+
+      - name: Deploy to Oracle Cloud
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+          HOST: ${{ secrets.OCI_HOST }}
+          USER: ${{ secrets.OCI_USER }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          # Upload binary
+          scp bin/prop-walk-processor "$USER@$HOST:/tmp/prop-walk-processor"
+
+          # Stop service, swap binary, restart
+          ssh "$USER@$HOST" << 'EOF'
+            sudo systemctl stop prop-walk-processor || true
+            sudo mv /tmp/prop-walk-processor /usr/local/bin/prop-walk-processor
+            sudo chmod +x /usr/local/bin/prop-walk-processor
+            sudo systemctl start prop-walk-processor
+            sudo systemctl status prop-walk-processor --no-pager
+          EOF

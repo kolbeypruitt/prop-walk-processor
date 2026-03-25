@@ -1,0 +1,23 @@
+[Unit]
+Description=PropWalk Photo Processor
+After=network.target
+
+[Service]
+Type=simple
+User=propwalk
+Group=propwalk
+ExecStart=/usr/local/bin/prop-walk-processor
+EnvironmentFile=/etc/prop-walk-processor/env
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/tmp
+
+[Install]
+WantedBy=multi-user.target
