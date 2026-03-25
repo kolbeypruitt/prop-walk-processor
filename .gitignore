@@ -1,0 +1,23 @@
+.env
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+vendor/
+
+# SSH keys
+*.key
+*.key.pub
+
+# Terraform
+terraform/.terraform/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+terraform/provision.log
+terraform/.provision_started
+
+# OCI
+*.zip
